@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARIA IA — Dashboard KPIs</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;color:#1a1a1a;min-height:100vh}
+.topbar{background:#fff;border-bottom:0.5px solid #d3d1c7;padding:14px 32px;display:flex;align-items:center;justify-content:space-between}
+.topbar-title{font-size:15px;font-weight:500;color:#1a1a1a}
+.topbar-sub{font-size:12px;color:#888780}
+.container{max-width:1100px;margin:0 auto;padding:24px 24px}
+.date-bar{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;padding:12px 16px;background:#fff;border-radius:8px;border:0.5px solid #d3d1c7}
+.date-bar label{font-size:11px;color:#888780;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.date-bar input[type=date]{font-size:13px;padding:5px 8px;border:0.5px solid #b4b2a9;border-radius:6px;background:#fff;color:#1a1a1a}
+.date-sep{font-size:13px;color:#888780}
+.period-badge{font-size:12px;color:#888780;margin-left:auto;white-space:nowrap}
+.period-badge strong{color:#1a1a1a;font-weight:500}
+.tabs{display:flex;border-bottom:0.5px solid #d3d1c7;margin-bottom:1rem;background:#fff;border-radius:10px 10px 0 0;padding:0 8px}
+.tab{padding:12px 20px;font-size:13px;font-weight:500;cursor:pointer;border:none;background:transparent;color:#888780;border-bottom:2px solid transparent;transition:all .15s}
+.tab.active{color:#1a1a1a;border-bottom:2px solid #1a1a1a}
+.tab:hover:not(.active){color:#1a1a1a}
+.panel{display:none}.panel.active{display:block}
+.kpi-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.kpi-bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.5rem}
+.metric{background:#f1efe8;border-radius:8px;padding:14px 16px}
+.metric-label{font-size:11px;color:#888780;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.metric-value{font-size:22px;font-weight:500;color:#1a1a1a}
+.metric-sub{font-size:11px;color:#b4b2a9;margin-top:2px}
+.up{color:#3B6D11;font-size:11px}.dn{color:#A32D2D;font-size:11px}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:1.5rem}
+.chart-row.full{grid-template-columns:1fr}
+.chart-card{background:#fff;border:0.5px solid #d3d1c7;border-radius:12px;padding:16px}
+.chart-title{font-size:12px;color:#888780;margin-bottom:12px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.chart-wrap{position:relative;width:100%}
+.stitle{font-size:13px;font-weight:500;color:#888780;margin-bottom:10px;padding-bottom:6px;border-bottom:0.5px solid #d3d1c7}
+.api-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 8px;border-radius:99px;background:#f1efe8;color:#888780;border:0.5px solid #d3d1c7;margin-bottom:1rem}
+.api-dot{width:6px;height:6px;border-radius:50%;background:#5DCAA5}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:8px;font-size:12px;color:#888780}
+.legend span{display:flex;align-items:center;gap:4px}
+.ldot{width:10px;height:10px;border-radius:2px}
+.funnel-wrap{display:flex;flex-direction:column;gap:0}
+.funnel-stage{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f1efe8;border-radius:8px;margin-bottom:4px}
+.funnel-bar-wrap{flex:1;background:#d3d1c7;border-radius:4px;height:8px;overflow:hidden}
+.funnel-bar{height:8px;border-radius:4px}
+.funnel-label{font-size:12px;color:#888780;width:110px;flex-shrink:0}
+.funnel-value{font-size:14px;font-weight:500;color:#1a1a1a;width:36px;text-align:right;flex-shrink:0}
+.funnel-connector{display:flex;align-items:center;gap:12px;padding:2px 14px;margin-bottom:4px}
+.funnel-connector-label{font-size:11px;color:#888780;width:110px;flex-shrink:0;text-align:right}
+.funnel-connector-line{flex:1;border-top:0.5px dashed #b4b2a9}
+.funnel-rate{font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px}
+.funnel-connector-spacer{width:36px;flex-shrink:0}
+.rate-ok{background:#EAF3DE;color:#3B6D11}.rate-warn{background:#FAEEDA;color:#854F0B}.rate-bad{background:#FCEBEB;color:#A32D2D}
+.traffic-section{margin-top:1rem}
+.traffic-source-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1rem}
+.src-tab{font-size:11px;padding:4px 10px;border-radius:99px;border:0.5px solid #b4b2a9;background:transparent;cursor:pointer;color:#888780;font-weight:500}
+.tr-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:1.5rem}
+.tr-table th{text-align:left;font-size:10px;font-weight:500;color:#888780;text-transform:uppercase;letter-spacing:.04em;padding:7px 10px;border-bottom:0.5px solid #d3d1c7;white-space:nowrap}
+.tr-table td{padding:8px 10px;border-bottom:0.5px solid #d3d1c7;color:#1a1a1a;font-size:12px}
+.tr-table tr:last-child td{font-weight:500;background:#f1efe8}
+.roas-pill{display:inline-block;font-size:11px;font-weight:500;padding:2px 7px;border-radius:99px}
+.roas-g{background:#EAF3DE;color:#3B6D11}.roas-a{background:#FAEEDA;color:#854F0B}
+.roas-r{background:#FCEBEB;color:#A32D2D}.roas-n{background:#f1efe8;color:#888780}
+.src-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+.crossell-table{width:100%;border-collapse:collapse;font-size:13px}
+.crossell-table th{text-align:left;font-size:11px;font-weight:500;color:#888780;text-transform:uppercase;letter-spacing:.04em;padding:8px 12px;border-bottom:0.5px solid #d3d1c7}
+.crossell-table td{padding:9px 12px;border-bottom:0.5px solid #d3d1c7;color:#1a1a1a}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:500}
+.bg{background:#EAF3DE;color:#3B6D11}.bb{background:#E6F1FB;color:#185FA5}.ba{background:#FAEEDA;color:#854F0B}
+.funnel-card{background:#fff;border:0.5px solid #d3d1c7;border-radius:12px;padding:20px;margin-bottom:12px}
+.funnel-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.funnel-card-title{font-size:14px;font-weight:500;color:#1a1a1a}
+.funnel-card-tag{font-size:10px;font-weight:500;padding:3px 8px;border-radius:99px}
+.funnel-card-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.funnel-metric{background:#f1efe8;border-radius:8px;padding:12px 14px}
+.funnel-metric-label{font-size:10px;color:#888780;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.funnel-metric-value{font-size:20px;font-weight:500;color:#1a1a1a}
+.bar-section{margin-bottom:6px}
+.bar-label{display:flex;justify-content:space-between;font-size:11px;color:#888780;margin-bottom:4px}
+.bar-track{background:#f1efe8;border-radius:4px;height:6px;overflow:hidden}
+.bar-fill{height:6px;border-radius:4px;transition:width .4s}
+.summary-total{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.5rem}
+.total-card{background:#fff;border:0.5px solid #d3d1c7;border-radius:12px;padding:16px;text-align:center}
+.total-label{font-size:11px;color:#888780;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.total-value{font-size:26px;font-weight:500;color:#1a1a1a}
+.total-sub{font-size:11px;color:#b4b2a9;margin-top:3px}
+@media(max-width:700px){
+  .chart-row{grid-template-columns:1fr}
+  .kpi-top{grid-template-columns:1fr}
+  .summary-total{grid-template-columns:1fr}
+  .funnel-card-metrics{grid-template-columns:1fr}
+  .container{padding:12px}
+  .tabs{overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <div class="topbar-title">ARIA IA — Dashboard KPIs</div>
+    <div class="topbar-sub">Datos de ejemplo · En producción conectado a GHL + Hyros + Pipeboard</div>
+  </div>
+  <div style="font-size:11px;color:#888780">v1.0 · Mock data</div>
+</div>
+
+<div class="container">
+<div class="date-bar">
+  <label>Período</label>
+  <input type="date" id="date-from" value="2026-01-01" oninput="updateAll()">
+  <span class="date-sep">→</span>
+  <input type="date" id="date-to" value="2026-06-30" oninput="updateAll()">
+  <span class="period-badge" id="period-label"></span>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('res')">Resumen</button>
+  <button class="tab" onclick="switchTab('lt')">Low Ticket</button>
+  <button class="tab" onclick="switchTab('sk')">Skool</button>
+  <button class="tab" onclick="switchTab('ht')">High Ticket</button>
+  <button class="tab" onclick="switchTab('cr')">Crossell</button>
+</div>
+
+<!-- RESUMEN -->
+<div id="panel-res" class="panel active">
+  <div class="api-badge"><span class="api-dot"></span>Datos desde GHL + Hyros + Pipeboard</div>
+  <div class="summary-total" id="res-totals"></div>
+  <p class="stitle">Rendimiento por funnel</p>
+  <div id="res-funnels"></div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Inversión vs Revenue por funnel</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="resChart1" role="img" aria-label="Inversión vs revenue por funnel">Inversión vs revenue.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Distribución de revenue por funnel</div>
+      <div class="legend" id="res-legend2"></div>
+      <div class="chart-wrap" style="height:220px"><canvas id="resChart2" role="img" aria-label="Revenue por funnel">Revenue por funnel.</canvas></div>
+    </div>
+  </div>
+  <div class="chart-row full">
+    <div class="chart-card">
+      <div class="chart-title">Revenue mensual por funnel</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="resChart3" role="img" aria-label="Revenue mensual por funnel">Revenue mensual.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- LOW TICKET -->
+<div id="panel-lt" class="panel">
+<div class="api-badge"><span class="api-dot"></span>Datos desde GHL + Hyros + Pipeboard</div>
+<div class="kpi-top" id="lt-kpi-top"></div>
+<div class="kpi-bottom" id="lt-kpi-bottom"></div>
+<div class="chart-row">
+  <div class="chart-card">
+    <div class="chart-title">Ingresos por fuente <span id="lt-chart1-period" style="font-weight:400;text-transform:none"></span></div>
+    <div class="legend" id="lt-legend1"></div>
+    <div class="chart-wrap" style="height:200px"><canvas id="ltChart1" role="img" aria-label="Ingresos por fuente">Ingresos.</canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Conversión del funnel</div>
+    <div class="chart-wrap" style="height:200px"><canvas id="ltChart2" role="img" aria-label="Conversión del funnel">Conversión.</canvas></div>
+  </div>
+</div>
+<div class="chart-row">
+  <div class="chart-card">
+    <div class="chart-title">Ventas de cursos por mes</div>
+    <div class="chart-wrap" style="height:160px"><canvas id="ltChart3" role="img" aria-label="Ventas cursos por mes">Ventas.</canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Ingresos afiliados GHL por mes</div>
+    <div class="chart-wrap" style="height:160px"><canvas id="ltChart4" role="img" aria-label="Afiliados GHL por mes">Afiliados.</canvas></div>
+  </div>
+</div>
+<div id="traffic-lt" class="traffic-section"></div>
+</div>
+
+<!-- SKOOL -->
+<div id="panel-sk" class="panel">
+<div class="api-badge"><span class="api-dot"></span>Datos desde GHL + Hyros + Pipeboard</div>
+<div class="kpi-top" id="sk-kpi-top"></div>
+<div class="kpi-bottom" id="sk-kpi-bottom"></div>
+<div class="chart-row">
+  <div class="chart-card">
+    <div class="chart-title">MRR por mes (referencia)</div>
+    <div class="chart-wrap" style="height:160px"><canvas id="skChart1" role="img" aria-label="MRR mensual">MRR.</canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Distribución miembros</div>
+    <div class="legend" id="sk-legend2"></div>
+    <div class="chart-wrap" style="height:200px"><canvas id="skChart2" role="img" aria-label="Distribución miembros">Miembros.</canvas></div>
+  </div>
+</div>
+<div class="chart-row full">
+  <div class="chart-card">
+    <div class="chart-title">Nuevos vs cancelaciones por mes</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="skChart3" role="img" aria-label="Nuevos vs cancelaciones">Churn.</canvas></div>
+  </div>
+</div>
+<div id="traffic-sk" class="traffic-section"></div>
+</div>
+
+<!-- HIGH TICKET -->
+<div id="panel-ht" class="panel">
+<div class="api-badge"><span class="api-dot"></span>Datos desde GHL + Hyros + Pipeboard</div>
+<div class="kpi-top" id="ht-kpi-top"></div>
+<div class="kpi-bottom" id="ht-kpi-bottom"></div>
+<div class="chart-row">
+  <div class="chart-card">
+    <div class="chart-title">Revenue por mes</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="htChart1" role="img" aria-label="Revenue HT">Revenue HT.</canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Embudo de conversión</div>
+    <div class="funnel-wrap" id="ht-funnel"></div>
+  </div>
+</div>
+<div id="traffic-ht" class="traffic-section"></div>
+</div>
+
+<!-- CROSSELL -->
+<div id="panel-cr" class="panel">
+<div class="api-badge"><span class="api-dot"></span>Datos desde GHL + Hyros</div>
+<div class="kpi-bottom" id="cr-metrics"></div>
+<div class="chart-row">
+  <div class="chart-card">
+    <div class="chart-title">Origen de afiliados GHL</div>
+    <div class="legend" id="cr-legend1"></div>
+    <div class="chart-wrap" style="height:200px"><canvas id="crChart1" role="img" aria-label="Origen afiliados">Origen.</canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Flujos de crossell</div>
+    <div class="chart-wrap" style="height:200px"><canvas id="crChart2" role="img" aria-label="Crossell">Crossell.</canvas></div>
+  </div>
+</div>
+<br>
+<p class="stitle">Tabla resumen de crossell</p>
+<table class="crossell-table">
+  <thead><tr><th>Origen</th><th>Destino</th><th>Cantidad</th><th>% del origen</th><th>Estado</th></tr></thead>
+  <tbody id="cr-table-body"></tbody>
+</table>
+</div>
+</div>
+
+<script>
+const charts={};
+const MONTHS=['Ene','Feb','Mar','Abr','May','Jun'];
+const MONTH_DATES=[[2026,1],[2026,2],[2026,3],[2026,4],[2026,5],[2026,6]];
+const SOURCES=[
+  {key:'meta',  label:'Meta Ads',        color:'#3266ad',paid:true},
+  {key:'tiktok',label:'TikTok Ads',       color:'#E24B4A',paid:true},
+  {key:'google',label:'Google Ads',       color:'#EF9F27',paid:true},
+  {key:'yt',    label:'YouTube',          color:'#A32D2D',paid:false},
+  {key:'org',   label:'Orgánico / SEO',   color:'#5DCAA5',paid:false},
+  {key:'email', label:'Email / WhatsApp', color:'#7F77DD',paid:false},
+  {key:'ref',   label:'Referidos / Afil.',color:'#888780',paid:false},
+];
+const defaultActive={lt:['meta','tiktok','google','yt','org','email','ref'],sk:['meta','tiktok','org','email'],ht:['meta','tiktok','google','email','ref']};
+const activeState={lt:new Set(defaultActive.lt),sk:new Set(defaultActive.sk),ht:new Set(defaultActive.ht)};
+const D={
+  lt:{cursos:5700,precio:29,u97:430,u97n:18,ds:210,dsn:9,dsPrecio:29,afilActivos:430,afilNew:12,afilMrr:23000,adsMes:8000,ventas:[95,110,88,102,115,120],afil:[21000,22000,22500,23000,23500,23000]},
+  sk:{mrr:5800,pago:200,gratis:1200,precio:29,adsMes:3000,conv:4.5,mrrs:[4200,5100,5800,5600,5750,5800],nuevos:[35,42,28,22,19,18],cancel:[8,10,15,18,14,12]},
+  ht:{citas:30,showup:40,cierre:25,ticket:2500,activos:4,setter:1,adsMes:1500,rev:[10000,15000,497,0,0,0]},
+  cr:{lt:380,sk:35,ht:15,ltsk:200,ltht:12,skht:6,htex:3},
+  tData:{
+    lt:{meta:{inv:[3200,3400,2800,3100,3300,3200],sales:[42,48,35,44,50,48]},tiktok:{inv:[2000,2100,1800,2000,2200,2100],sales:[28,32,22,30,34,30]},google:{inv:[1500,1600,1400,1500,1600,1500],sales:[15,18,12,16,18,17]},yt:{inv:[0,0,0,0,0,0],sales:[5,6,4,5,6,8]},org:{inv:[0,0,0,0,0,0],sales:[3,4,3,4,4,5]},email:{inv:[0,0,0,0,0,0],sales:[2,2,2,3,3,2]},ref:{inv:[0,0,0,0,0,0],sales:[0,0,10,0,0,10]}},
+    sk:{meta:{inv:[1800,1900,1600,1700,1800,1700],sales:[10,13,8,9,10,9]},tiktok:{inv:[800,900,700,800,900,800],sales:[5,6,4,5,5,5]},google:{inv:[0,0,0,0,0,0],sales:[0,0,0,0,0,0]},yt:{inv:[0,0,0,0,0,0],sales:[2,3,2,2,2,2]},org:{inv:[0,0,0,0,0,0],sales:[3,4,3,3,3,3]},email:{inv:[0,0,0,0,0,0],sales:[4,5,3,3,3,3]},ref:{inv:[0,0,0,0,0,0],sales:[0,0,0,0,0,0]}},
+    ht:{meta:{inv:[800,900,700,600,500,400],sales:[3,5,1,0,0,0]},tiktok:{inv:[400,500,300,300,300,300],sales:[1,2,0,0,0,0]},google:{inv:[300,400,200,200,200,200],sales:[1,1,0,0,0,0]},yt:{inv:[0,0,0,0,0,0],sales:[0,1,0,0,0,0]},org:{inv:[0,0,0,0,0,0],sales:[0,0,0,0,0,0]},email:{inv:[0,0,0,0,0,0],sales:[1,2,0,0,0,0]},ref:{inv:[0,0,0,0,0,0],sales:[1,1,0,0,0,0]}},
+  }
+};
+function switchTab(n){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));['res','lt','sk','ht','cr'].forEach((id,i)=>{if(id===n)document.querySelectorAll('.tab')[i].classList.add('active')});document.getElementById('panel-'+n).classList.add('active');}
+function fmt(n){return'$'+Math.round(n).toLocaleString()}
+function pct(n){return(Math.round(n*10)/10)+'%'}
+function roasColor(r){return r>=3?'#3B6D11':r>=1.5?'#854F0B':'#A32D2D'}
+function roasPillClass(r){return r===null?'roas-n':r>=3?'roas-g':r>=1.5?'roas-a':'roas-r'}
+function rateClass(n){return n>=50?'rate-ok':n>=25?'rate-warn':'rate-bad'}
+function getRange(){
+  const from=document.getElementById('date-from').value,to=document.getElementById('date-to').value;
+  if(!from||!to)return{months:[],count:1,label:'–',shortLabel:'–'};
+  const dFrom=new Date(from+'T00:00:00'),dTo=new Date(to+'T00:00:00'),months=[];
+  MONTH_DATES.forEach((md,idx)=>{const mS=new Date(md[0],md[1]-1,1),mE=new Date(md[0],md[1],0);if(mS<=dTo&&mE>=dFrom)months.push(idx);});
+  const count=months.length||1;
+  const fL=dFrom.toLocaleDateString('es-PE',{month:'short',year:'numeric'}),tL=dTo.toLocaleDateString('es-PE',{month:'short',year:'numeric'});
+  const label=fL===tL?fL:`${fL} – ${tL}`;
+  const sL=months.length===1?MONTHS[MONTH_DATES[months[0]][1]-1]:months.length>0?`${MONTHS[MONTH_DATES[months[0]][1]-1]}–${MONTHS[MONTH_DATES[months[months.length-1]][1]-1]}`:label;
+  return{months,count,label,shortLabel:sL};
+}
+function sumArr(arr,months){return months.length?months.reduce((s,i)=>s+arr[i],0):arr.reduce((a,b)=>a+b,0);}
+function metricHTML(m){return`<div class="metric"><div class="metric-label">${m.label}</div><div class="metric-value" style="${m.color?'color:'+m.color:''}">${m.value}</div>${m.sub?`<div class="metric-sub ${m.cls||''}">${m.sub}</div>`:''}</div>`;}
+function setTopRow(id,ads,revenue,revLabel){
+  const rv=ads>0?Math.round((revenue/ads)*100)/100:0,rd=ads>0?rv+'x':'–';
+  document.getElementById(id).innerHTML=metricHTML({label:'Inversión ads (período)',value:fmt(ads)})+metricHTML({label:revLabel||'Revenue (período)',value:fmt(revenue)})+metricHTML({label:'ROAS',value:rd,color:ads>0?roasColor(rv):undefined});
+}
+function setBottomRow(id,items){document.getElementById(id).innerHTML=items.map(metricHTML).join('');}
+function mkChart(id,cfg){if(charts[id])charts[id].destroy();const ctx=document.getElementById(id);if(!ctx)return;charts[id]=new Chart(ctx,cfg);}
+function calcFunnels(months,count){
+  const d=D.lt,vP=sumArr(d.ventas,months),aP=sumArr(d.afil,months);
+  const ltRev=vP*d.precio+d.u97n*count*97+d.dsn*count*d.dsPrecio+aP,ltAds=d.adsMes*count;
+  const sk=D.sk,nSk=sumArr(sk.nuevos,months),cSk=sumArr(sk.cancel,months);
+  const skRev=(nSk-cSk)*sk.precio,skAds=sk.adsMes*count;
+  const ht=D.ht,htRev=sumArr(ht.rev,months),htAds=ht.adsMes*count;
+  return{lt:{rev:ltRev,ads:ltAds,roas:ltAds>0?Math.round((ltRev/ltAds)*100)/100:0},sk:{rev:skRev,ads:skAds,roas:skAds>0?Math.round((skRev/skAds)*100)/100:0},ht:{rev:htRev,ads:htAds,roas:htAds>0?Math.round((htRev/htAds)*100)/100:0}};
+}
+function updateResumen(months,count,shortLabel){
+  const f=calcFunnels(months,count),tA=f.lt.ads+f.sk.ads+f.ht.ads,tR=f.lt.rev+f.sk.rev+f.ht.rev,tRoas=tA>0?Math.round((tR/tA)*100)/100:0;
+  document.getElementById('res-totals').innerHTML=`<div class="total-card"><div class="total-label">Inversión total (período)</div><div class="total-value">${fmt(tA)}</div><div class="total-sub">LT + Skool + HT</div></div><div class="total-card"><div class="total-label">Revenue total (período)</div><div class="total-value">${fmt(tR)}</div><div class="total-sub">Todos los funnels</div></div><div class="total-card"><div class="total-label">ROAS total</div><div class="total-value" style="color:${roasColor(tRoas)}">${tRoas}x</div><div class="total-sub">Revenue / Inversión total</div></div>`;
+  const mR=Math.max(f.lt.rev,f.sk.rev,f.ht.rev,1),mA=Math.max(f.lt.ads,f.sk.ads,f.ht.ads,1);
+  const funnels=[
+    {key:'lt',label:'Infoproducto Low Ticket',tag:'GHL + Afiliados',tagBg:'#E6F1FB',tagColor:'#185FA5',color:'#3266ad',...f.lt,details:[{label:'Cursos vendidos',value:D.lt.cursos.toLocaleString()},{label:'Upsell $97 activos',value:D.lt.u97},{label:'Afiliados activos',value:D.lt.afilActivos}]},
+    {key:'sk',label:'Skool',tag:'Membresía mensual',tagBg:'#EAF3DE',tagColor:'#3B6D11',color:'#5DCAA5',...f.sk,details:[{label:'MRR actual',value:fmt(D.sk.mrr)},{label:'Miembros pago',value:D.sk.pago},{label:'Churn rate',value:pct((sumArr(D.sk.cancel,months)/D.sk.pago)*100)}]},
+    {key:'ht',label:'High Ticket',tag:'1-on-1 Coaching',tagBg:'#FAEEDA',tagColor:'#854F0B',color:'#EF9F27',...f.ht,details:[{label:'Ticket promedio',value:fmt(D.ht.ticket)},{label:'Clientes activos',value:D.ht.activos},{label:'Show-up rate',value:pct(D.ht.showup)}]},
+  ];
+  document.getElementById('res-funnels').innerHTML=funnels.map(fn=>{
+    const rd=fn.ads>0?fn.roas+'x':'–',bRW=Math.round((fn.rev/mR)*100),bAW=Math.round((fn.ads/mA)*100);
+    const det=fn.details.map(d=>`<div class="funnel-metric"><div class="funnel-metric-label">${d.label}</div><div class="funnel-metric-value" style="font-size:15px">${d.value}</div></div>`).join('');
+    return`<div class="funnel-card"><div class="funnel-card-header"><span class="funnel-card-title">${fn.label}</span><span class="funnel-card-tag" style="background:${fn.tagBg};color:${fn.tagColor}">${fn.tag}</span></div><div class="funnel-card-metrics"><div class="funnel-metric"><div class="funnel-metric-label">Inversión ads (período)</div><div class="funnel-metric-value">${fmt(fn.ads)}</div></div><div class="funnel-metric"><div class="funnel-metric-label">Revenue (período)</div><div class="funnel-metric-value">${fmt(fn.rev)}</div></div><div class="funnel-metric"><div class="funnel-metric-label">ROAS</div><div class="funnel-metric-value" style="color:${fn.ads>0?roasColor(fn.roas):'#1a1a1a'}">${rd}</div></div></div><div style="margin-bottom:12px"><div class="bar-section"><div class="bar-label"><span>Revenue</span><span>${fmt(fn.rev)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${bRW}%;background:${fn.color}"></div></div></div><div class="bar-section" style="margin-top:8px"><div class="bar-label"><span>Inversión</span><span>${fmt(fn.ads)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${bAW}%;background:${fn.color}55"></div></div></div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${det}</div></div>`;
+  }).join('');
+  mkChart('resChart1',{type:'bar',data:{labels:['Low Ticket','Skool','High Ticket'],datasets:[{label:'Inversión',data:[f.lt.ads,f.sk.ads,f.ht.ads],backgroundColor:['#3266ad55','#5DCAA555','#EF9F2755']},{label:'Revenue',data:[f.lt.rev,f.sk.rev,f.ht.rev],backgroundColor:['#3266ad','#5DCAA5','#EF9F27']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+  document.getElementById('res-legend2').innerHTML=`<span><span class="ldot" style="background:#3266ad"></span>LT ${fmt(f.lt.rev)}</span><span><span class="ldot" style="background:#5DCAA5"></span>Skool ${fmt(f.sk.rev)}</span><span><span class="ldot" style="background:#EF9F27"></span>HT ${fmt(f.ht.rev)}</span>`;
+  mkChart('resChart2',{type:'doughnut',data:{labels:['Low Ticket','Skool','High Ticket'],datasets:[{data:[f.lt.rev,f.sk.rev,f.ht.rev],backgroundColor:['#3266ad','#5DCAA5','#EF9F27'],borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  const ltM=MONTHS.map((_,i)=>Math.round(D.lt.ventas[i]*D.lt.precio+D.lt.u97n*97+D.lt.dsn*D.lt.dsPrecio+D.lt.afil[i]));
+  const skM=MONTHS.map((_,i)=>Math.round((D.sk.nuevos[i]-D.sk.cancel[i])*D.sk.precio));
+  const hlB=(base,months)=>MONTHS.map((_,i)=>months.includes(i)?base:base+'55');
+  mkChart('resChart3',{type:'bar',data:{labels:MONTHS,datasets:[{label:'Low Ticket',data:ltM,backgroundColor:hlB('#3266ad',months),stack:'rev'},{label:'Skool',data:skM,backgroundColor:hlB('#5DCAA5',months),stack:'rev'},{label:'High Ticket',data:D.ht.rev,backgroundColor:hlB('#EF9F27',months),stack:'rev'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+}
+function updateLT(months,count,shortLabel){
+  const d=D.lt,vP=sumArr(d.ventas,months),aP=sumArr(d.afil,months),rC=vP*d.precio,rU=d.u97n*count*97,rD=d.dsn*count*d.dsPrecio,ads=d.adsMes*count,aN=Math.round(d.afilNew*count),tR=rC+rU+rD+aP;
+  setTopRow('lt-kpi-top',ads,tR);
+  setBottomRow('lt-kpi-bottom',[{label:'Total cursos vendidos',value:Math.round(d.cursos).toLocaleString()},{label:`Rev. cursos (${shortLabel})`,value:fmt(rC),sub:`${Math.round(vP)} ventas × $${d.precio}`},{label:`Rev. upsell nuevos (${shortLabel})`,value:fmt(rU),sub:`${Math.round(d.u97n*count)} nuevos × $97`},{label:`Rev. downsell nuevos (${shortLabel})`,value:fmt(rD),sub:`${Math.round(d.dsn*count)} nuevos × $${d.dsPrecio}`},{label:`Ingresos afiliados GHL (${shortLabel})`,value:fmt(aP),sub:'suma meses del período'},{label:'MRR afiliados GHL',value:fmt(d.afilMrr),sub:'recurrente mensual activos'},{label:`Afiliados nuevos (${shortLabel})`,value:`+${aN}`,cls:'up',sub:`${d.afilNew}/mes × ${count}`},{label:'Afiliados activos (total)',value:d.afilActivos,sub:`+${aN} en (${shortLabel})`,cls:'up'},{label:'Upsell $97 activos',value:d.u97,sub:`+${Math.round(d.u97n*count)} nuevos (${shortLabel})`,cls:'up'},{label:'Downsell Lite activos',value:d.ds,sub:`+${Math.round(d.dsn*count)} nuevos (${shortLabel})`,cls:'up'}]);
+  document.getElementById('lt-legend1').innerHTML=`<span><span class="ldot" style="background:#3266ad"></span>Afiliados ${fmt(aP)}</span><span><span class="ldot" style="background:#EF9F27"></span>Cursos ${fmt(rC)}</span><span><span class="ldot" style="background:#E24B4A"></span>Upsell ${fmt(rU)}</span><span><span class="ldot" style="background:#5DCAA5"></span>Downsell ${fmt(rD)}</span>`;
+  mkChart('ltChart1',{type:'doughnut',data:{labels:['Afiliados GHL','Cursos','Upsell','Downsell'],datasets:[{data:[aP,rC,rU,rD],backgroundColor:['#3266ad','#EF9F27','#E24B4A','#5DCAA5'],borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  mkChart('ltChart2',{type:'bar',data:{labels:['Compraron curso','Upsell activos','Downsell activos',`Upsell nuevos (${shortLabel})`,`Downsell (${shortLabel})`],datasets:[{label:'Personas',data:[d.cursos,d.u97,d.ds,d.u97n*count,d.dsn*count],backgroundColor:['#3266ad','#5DCAA5','#B5D4F4','#E24B4A','#EF9F27']}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>v.toLocaleString()}}}}});
+}
+function updateSkool(months,shortLabel){
+  const d=D.sk,nP=sumArr(d.nuevos,months),cP=sumArr(d.cancel,months),count=months.length||1,rP=(nP-cP)*d.precio,ads=d.adsMes*count,ch=d.pago>0?pct((cP/d.pago)*100):'0%',cac=nP>0?fmt(ads/nP):'∞',neto=nP-cP;
+  setTopRow('sk-kpi-top',ads,rP,`Rev. neto nuevos (${shortLabel})`);
+  setBottomRow('sk-kpi-bottom',[{label:'MRR actual',value:fmt(d.mrr)},{label:'Miembros pago',value:d.pago},{label:'Miembros gratis',value:d.gratis},{label:'Churn rate',value:ch,cls:parseFloat(ch)>5?'dn':'up'},{label:`Nuevos (${shortLabel})`,value:`+${Math.round(nP)}`,cls:'up',sub:`${Math.round(nP/count)}/mes × ${count}`},{label:`Cancelaciones (${shortLabel})`,value:`-${Math.round(cP)}`,cls:'dn',sub:`${Math.round(cP/count)}/mes × ${count}`},{label:`Neto (${shortLabel})`,value:(neto>=0?'+':'')+Math.round(neto),cls:neto>=0?'up':'dn',sub:`${Math.round(nP)} nuevos − ${Math.round(cP)} canc.`},{label:'CAC período',value:cac,sub:'ads / nuevos período'},{label:'Conv. gratis→pago',value:pct(d.conv)}]);
+  document.getElementById('sk-legend2').innerHTML=`<span><span class="ldot" style="background:#3266ad"></span>Pago ${d.pago}</span><span><span class="ldot" style="background:#d3d1c7"></span>Gratis ${d.gratis}</span>`;
+  mkChart('skChart2',{type:'doughnut',data:{labels:['Pago','Gratis'],datasets:[{data:[d.pago,d.gratis],backgroundColor:['#3266ad','#D3D1C7'],borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+}
+function updateHT(months,count,shortLabel){
+  const d=D.ht,rP=sumArr(d.rev,months),ads=d.adsMes*count,as=Math.round(d.citas*(d.showup/100)),cm=Math.round(as*(d.cierre/100));
+  setTopRow('ht-kpi-top',ads,rP);
+  setBottomRow('ht-kpi-bottom',[{label:'Citas/mes',value:d.citas},{label:'Asisten/mes',value:as,sub:pct(d.showup)+' show-up',cls:d.showup<50?'dn':'up'},{label:`Cierres (${shortLabel})`,value:cm*count,sub:`${cm}/mes × ${count}`},{label:'Costo por cierre',value:cm>0?fmt(d.adsMes/cm):'–'},{label:'Clientes activos',value:d.activos},{label:'Setter activo',value:d.setter>0?'Sí':'No',cls:d.setter>0?'up':'dn'},{label:'Ticket promedio',value:fmt(d.ticket)}]);
+  const stages=[{label:'Citas agendadas',value:d.citas,color:'#3266ad'},{label:'Asistieron',value:as,color:'#EF9F27'},{label:'Cierres',value:cm,color:'#5DCAA5'}];
+  const conn=[{label:'Show-up rate',rate:d.showup},{label:'Tasa de cierre',rate:d.cierre}];
+  const max=d.citas||1;
+  let fh='';
+  stages.forEach((s,i)=>{fh+=`<div class="funnel-stage"><span class="funnel-label">${s.label}</span><div class="funnel-bar-wrap"><div class="funnel-bar" style="width:${Math.round((s.value/max)*100)}%;background:${s.color}"></div></div><span class="funnel-value">${s.value}</span></div>`;if(i<conn.length){const c=conn[i];fh+=`<div class="funnel-connector"><span class="funnel-connector-label">${c.label}</span><div class="funnel-connector-line"></div><span class="funnel-rate ${rateClass(c.rate)}">${pct(c.rate)}</span><span class="funnel-connector-spacer"></span></div>`;}});
+  document.getElementById('ht-funnel').innerHTML=fh;
+}
+function updateCharts(months){
+  const hl=v=>v.map((_,i)=>months.includes(i)?'#3266ad':'#B5D4F4');
+  mkChart('ltChart3',{type:'bar',data:{labels:MONTHS,datasets:[{label:'Ventas',data:D.lt.ventas,backgroundColor:hl(D.lt.ventas)}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+  mkChart('ltChart4',{type:'bar',data:{labels:MONTHS,datasets:[{label:'Afiliados',data:D.lt.afil,backgroundColor:hl(D.lt.afil)}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+  mkChart('skChart1',{type:'bar',data:{labels:MONTHS,datasets:[{label:'MRR',data:D.sk.mrrs,backgroundColor:hl(D.sk.mrrs)}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+  mkChart('skChart3',{type:'bar',data:{labels:MONTHS,datasets:[{label:'Nuevos',data:D.sk.nuevos,backgroundColor:'#5DCAA5'},{label:'Cancelaciones',data:D.sk.cancel,backgroundColor:'#E24B4A'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  mkChart('htChart1',{type:'bar',data:{labels:MONTHS,datasets:[{label:'Revenue',data:D.ht.rev,backgroundColor:hl(D.ht.rev)}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+}
+function renderTraffic(funnel,months,shortLabel){
+  const el=document.getElementById('traffic-'+funnel);if(!el)return;
+  const active=activeState[funnel],data=D.tData[funnel],precio=funnel==='lt'?D.lt.precio:funnel==='sk'?D.sk.precio:D.ht.ticket;
+  let rows=[],tI=0,tS=0,tR=0;
+  SOURCES.forEach(src=>{if(!active.has(src.key))return;const d=data[src.key],inv=sumArr(d.inv,months),sales=sumArr(d.sales,months),rev=sales*precio,roas=inv>0?Math.round((rev/inv)*100)/100:null;tI+=inv;tS+=sales;tR+=rev;rows.push({src,inv,sales,rev,roas});});
+  const tRoas=tI>0?Math.round((tR/tI)*100)/100:null;
+  const tabsHTML=SOURCES.map(s=>`<button class="src-tab" style="${active.has(s.key)?`background:${s.color};border-color:${s.color};color:#fff;opacity:1`:'opacity:0.4'}" onclick="toggleSource('${funnel}','${s.key}')">${s.label}</button>`).join('');
+  const tableRows=rows.map(r=>`<tr><td><span class="src-dot" style="background:${r.src.color}"></span>${r.src.label}</td><td>${r.inv>0?fmt(r.inv):'–'}</td><td>${r.sales}</td><td>${fmt(r.rev)}</td><td><span class="roas-pill ${roasPillClass(r.roas)}">${r.roas!==null?r.roas+'x':'orgánico'}</span></td></tr>`).join('');
+  const totalRow=`<tr><td>Total</td><td>${fmt(tI)}</td><td>${tS}</td><td>${fmt(tR)}</td><td><span class="roas-pill ${roasPillClass(tRoas)}">${tRoas!==null?tRoas+'x':'–'}</span></td></tr>`;
+  el.innerHTML=`<div class="stitle" style="margin-top:1.5rem">Fuentes de tráfico — ${shortLabel}</div><div style="font-size:11px;color:#888780;margin-bottom:8px">Activa o desactiva fuentes para este funnel:</div><div class="traffic-source-tabs">${tabsHTML}</div><div class="chart-row" style="margin-bottom:1rem"><div class="chart-card"><div class="chart-title">Inversión vs revenue por fuente</div><div class="chart-wrap" style="height:200px"><canvas id="tr-bar-${funnel}" role="img" aria-label="Inversión vs revenue">Fuentes.</canvas></div></div><div class="chart-card"><div class="chart-title">Distribución ventas por fuente</div><div class="chart-wrap" style="height:200px"><canvas id="tr-pie-${funnel}" role="img" aria-label="Distribución ventas">Ventas fuentes.</canvas></div></div></div><div class="chart-row full" style="margin-bottom:1rem"><div class="chart-card"><div class="chart-title">Inversión mensual por fuente (apilada)</div><div class="chart-wrap" style="height:200px"><canvas id="tr-trend-${funnel}" role="img" aria-label="Inversión mensual">Inversión mensual.</canvas></div></div></div><table class="tr-table"><thead><tr><th>Fuente</th><th>Inversión (período)</th><th>Ventas</th><th>Revenue atribuido</th><th>ROAS</th></tr></thead><tbody>${tableRows}${totalRow}</tbody></table>`;
+  const aS=SOURCES.filter(s=>active.has(s.key));
+  mkChart(`tr-bar-${funnel}`,{type:'bar',data:{labels:rows.map(r=>r.src.label),datasets:[{label:'Inversión',data:rows.map(r=>r.inv),backgroundColor:rows.map(r=>r.src.color+'88')},{label:'Revenue',data:rows.map(r=>r.rev),backgroundColor:rows.map(r=>r.src.color)}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+  mkChart(`tr-pie-${funnel}`,{type:'doughnut',data:{labels:rows.map(r=>r.src.label),datasets:[{data:rows.map(r=>r.sales),backgroundColor:rows.map(r=>r.src.color),borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  mkChart(`tr-trend-${funnel}`,{type:'bar',data:{labels:MONTHS,datasets:aS.map(s=>({label:s.label,data:data[s.key].inv,backgroundColor:s.color,stack:'inv'}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+}
+function toggleSource(funnel,key){const active=activeState[funnel];if(active.has(key))active.delete(key);else active.add(key);const r=getRange();renderTraffic(funnel,r.months,r.shortLabel);}
+function updateCrossell(){
+  const d=D.cr,total=d.lt+d.sk+d.ht,tC=D.lt.cursos;
+  setBottomRow('cr-metrics',[{label:'Total afiliados GHL',value:total},{label:'Afiliados desde LT',value:d.lt,sub:Math.round((d.lt/total)*100)+'% del total'},{label:'LT→Skool pago',value:d.ltsk,sub:Math.round((d.ltsk/tC)*100)+'% de compradores'},{label:'LT→HT',value:d.ltht},{label:'Skool→HT',value:d.skht},{label:'Oportunidad LT→HT',value:tC-d.ltht,sub:'sin oferta HT aún',cls:'dn'}]);
+  document.getElementById('cr-legend1').innerHTML=`<span><span class="ldot" style="background:#3266ad"></span>Desde LT ${d.lt}</span><span><span class="ldot" style="background:#5DCAA5"></span>Desde Skool ${d.sk}</span><span><span class="ldot" style="background:#EF9F27"></span>Desde HT ${d.ht}</span>`;
+  mkChart('crChart1',{type:'doughnut',data:{labels:['Desde LT','Desde Skool','Desde HT'],datasets:[{data:[d.lt,d.sk,d.ht],backgroundColor:['#3266ad','#5DCAA5','#EF9F27'],borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  mkChart('crChart2',{type:'bar',data:{labels:['LT→Skool','LT→HT','Skool→HT','HT→Extra'],datasets:[{label:'Crossell',data:[d.ltsk,d.ltht,d.skht,d.htex],backgroundColor:['#3266ad','#5DCAA5','#EF9F27','#E24B4A']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  const rows=[{orig:'Low Ticket (5,700)',dest:'Skool Pago',cant:d.ltsk,p:Math.round((d.ltsk/tC)*100)+'%',badge:'bb'},{orig:'Low Ticket (5,700)',dest:'High Ticket',cant:d.ltht,p:Math.round((d.ltht/tC)*100)+'%',badge:'ba'},{orig:'Skool Pago',dest:'High Ticket',cant:d.skht,p:Math.round((d.skht/200)*100)+'%',badge:'ba'},{orig:'High Ticket',dest:'ARIA extra',cant:d.htex,p:'–',badge:'bg'}];
+  document.getElementById('cr-table-body').innerHTML=rows.map(r=>`<tr><td>${r.orig}</td><td>${r.dest}</td><td>${r.cant}</td><td>${r.p}</td><td><span class="badge ${r.badge}">activo</span></td></tr>`).join('');
+}
+function updateAll(){
+  const{months,count,label,shortLabel}=getRange();
+  document.getElementById('period-label').innerHTML=`Período: <strong>${label}</strong> (${count} ${count===1?'mes':'meses'})`;
+  const el=document.getElementById('lt-chart1-period');if(el)el.textContent=`— ${label}`;
+  updateResumen(months,count,shortLabel);updateLT(months,count,shortLabel);updateSkool(months,shortLabel);updateHT(months,count,shortLabel);updateCharts(months);updateCrossell();
+  renderTraffic('lt',months,shortLabel);renderTraffic('sk',months,shortLabel);renderTraffic('ht',months,shortLabel);
+}
+updateAll();
+</script>
+</body>
+</html>
